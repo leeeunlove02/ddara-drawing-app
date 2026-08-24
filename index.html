@@ -1,0 +1,599 @@
+<title>따라그리기</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="description" content="밑그림을 따라 색칠하고 완성하면 캐릭터가 살아 움직이는 아동용 그림 앱">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#FF6B5E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="따라그리기">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Jua&display=swap">
+<style>
+  :root{
+    --paper:#FFF8EC; --paper-2:#FFFDF7; --ink:#4A3F3A; --ink-soft:#8A7D74;
+    --guide:#D5CCD6; --shell:#FFE9C9; --shell-2:#FFD9E4;
+    --red:#FF5A5A; --orange:#FF9F45; --yellow:#FFD23F; --green:#6FCF5F;
+    --teal:#35C1C9; --blue:#4A9DF0; --purple:#9B7BE0; --pink:#FF8FC7;
+    --brown:#A9744F; --skin:#FFD3B6; --white:#FFFFFF; --black:#463C38;
+    --line:#EBD9BE; --shadow:0 6px 0 rgba(74,63,58,.14);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:'Jua',-apple-system,'Malgun Gothic',sans-serif;color:var(--ink);
+    background:
+      radial-gradient(circle at 12% 8%, #FFF3D6 0 12px, transparent 13px) 0 0/46px 46px,
+      radial-gradient(circle at 60% 55%, #FFE7EF 0 10px, transparent 11px) 0 0/62px 62px,
+      linear-gradient(160deg,var(--shell) 0%, var(--shell-2) 100%);
+    background-attachment:fixed;-webkit-tap-highlight-color:transparent;overflow-x:hidden;
+  }
+  .app{max-width:960px;margin:0 auto;padding:14px 14px 28px;display:flex;flex-direction:column;gap:14px}
+
+  header{display:flex;align-items:center;gap:12px;justify-content:center;text-align:center;flex-wrap:wrap;padding-top:4px}
+  .logo{font-family:'Gaegu',cursive;font-weight:700;font-size:clamp(34px,7vw,54px);line-height:1;color:var(--ink);text-shadow:3px 3px 0 #fff, 5px 5px 0 rgba(255,90,90,.25)}
+  .logo b{color:var(--red)} .logo i{font-style:normal;color:var(--blue)} .logo u{text-decoration:none;color:var(--green)}
+  .sub{font-family:'Gaegu',cursive;font-size:clamp(15px,3.2vw,19px);color:var(--ink-soft)}
+
+  .picker{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x mandatory}
+  .picker::-webkit-scrollbar{height:8px}.picker::-webkit-scrollbar-thumb{background:#f0c98f;border-radius:8px}
+  .pick{flex:0 0 auto;width:84px;scroll-snap-align:start;background:var(--paper-2);border:3px solid #fff;border-radius:20px;padding:6px 6px 4px;cursor:pointer;box-shadow:var(--shadow);transition:transform .12s;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .pick:hover{transform:translateY(-3px)}.pick:active{transform:translateY(0)}
+  .pick.on{border-color:var(--red);background:#FFF1D9}
+  .pick svg{width:100%;height:56px;display:block}
+  .pick svg *{fill:none;stroke:var(--guide);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+  .pick span{font-size:13px;color:var(--ink);white-space:nowrap}
+
+  .stage-wrap{background:var(--paper-2);border:5px solid #fff;border-radius:28px;padding:12px;box-shadow:0 10px 0 rgba(74,63,58,.12)}
+  .stage-top{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;font-size:20px;color:var(--ink-soft)}
+  .stage-top .name{color:var(--ink);font-size:23px}
+  .stage{position:relative;width:100%;aspect-ratio:1/1;max-width:560px;margin:0 auto;border-radius:20px;overflow:hidden;background:linear-gradient(var(--line) 1px, transparent 1px) 0 0/100% 34px,var(--paper);background-blend-mode:multiply;touch-action:none}
+  .stage svg.guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+  .stage svg.guide *{fill:none;stroke:var(--guide);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 13}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;cursor:crosshair}
+  .stage.hideguide svg.guide{opacity:0}
+
+  .palette{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;background:var(--paper-2);border:4px solid #fff;border-radius:24px;padding:12px;box-shadow:var(--shadow)}
+  .crayon{width:40px;height:40px;border-radius:50%;border:4px solid #fff;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15);transition:transform .1s}
+  .crayon:hover{transform:scale(1.08)}
+  .crayon.on{transform:scale(1.16);outline:4px solid var(--ink);outline-offset:2px}
+  .crayon[data-c="white"]{border-color:#e7ddc8}
+
+  .sizes{display:flex;gap:8px;align-items:center;background:var(--paper-2);border:3px solid #fff;border-radius:18px;padding:8px 12px;box-shadow:var(--shadow);align-self:center}
+  .size{width:44px;height:44px;border-radius:50%;border:none;background:#fff0d6;cursor:pointer;display:grid;place-items:center;padding:0}
+  .size.on{background:var(--yellow)}
+  .size i{display:block;border-radius:50%;background:var(--ink)}
+
+  .tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+  .btn{font-family:'Jua',sans-serif;font-size:17px;border:3px solid #fff;cursor:pointer;border-radius:18px;padding:12px 16px;background:var(--paper-2);color:var(--ink);box-shadow:var(--shadow);display:flex;align-items:center;gap:7px;transition:transform .1s}
+  .btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(0)}
+  .btn.on{background:var(--yellow)}
+  .btn .ico{font-size:20px;line-height:1}
+  .btn.done{background:var(--red);color:#fff;font-size:20px;padding:13px 22px}
+  .btn.done:hover{transform:translateY(-2px) rotate(-1deg)}
+  .btn.install{background:var(--green);color:#fff;font-size:15px;padding:10px 14px}
+  .btn.install[hidden]{display:none}
+
+  .stickers{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--paper-2);border:3px dashed var(--pink);border-radius:20px;padding:10px;box-shadow:var(--shadow)}
+  .stickers[hidden]{display:none}
+  .stk{font-size:26px;width:46px;height:46px;border-radius:14px;border:3px solid transparent;background:#fff;cursor:pointer;line-height:1}
+  .stk.on{border-color:var(--red);background:#FFF1D9;transform:scale(1.05)}
+
+  .gallery{background:rgba(255,255,255,.5);border:4px dashed #fff;border-radius:24px;padding:14px}
+  .gallery h2{font-family:'Gaegu',cursive;margin:2px 0 12px;font-size:24px;color:var(--ink);text-align:center}
+  .frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+  .frame{background:#fff;border:4px solid #fff;border-radius:14px;box-shadow:var(--shadow);padding:6px;transform:rotate(var(--r,-2deg))}
+  .frame img{width:100%;display:block;border-radius:8px;background:#FFFDF7}
+  .frame p{margin:5px 0 2px;text-align:center;font-family:'Gaegu',cursive;font-size:15px;color:var(--ink-soft)}
+  .empty{color:var(--ink-soft);text-align:center;font-family:'Gaegu',cursive;font-size:17px;padding:6px}
+
+  /* 완성 축하 색종이 */
+  .fx{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
+  .conf{position:absolute;width:12px;height:16px;border-radius:3px;will-change:transform,opacity}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:.9}}
+
+  /* ===== 캐릭터가 살아나는 무대 ===== */
+  .show{position:fixed;inset:0;z-index:60;display:none;flex-direction:column}
+  .show.open{display:flex}
+  .scene{position:relative;flex:1;overflow:hidden}
+  .scene.water{background:linear-gradient(#c9f2ff,#5bc6f0 55%,#1f8fce)}
+  .scene.sky{background:linear-gradient(#d8f2ff,#a5d8ff)}
+  .scene.meadow{background:linear-gradient(#cdeeff 0 56%,#9be08a 56%,#79cf68)}
+  .scene.space{background:radial-gradient(circle at 50% 32%,#3a2668,#160c2e 72%)}
+  .stageCenter{position:absolute;inset:0;display:grid;place-items:center}
+  .hero-move{width:min(46vmin,340px);height:min(46vmin,340px)}
+  .hero{width:100%;height:100%;object-fit:contain;transform-origin:center;filter:drop-shadow(0 10px 14px rgba(0,0,0,.2));cursor:pointer}
+  .show-praise{position:absolute;top:5%;left:0;right:0;text-align:center;font-family:'Gaegu',cursive;font-weight:700;font-size:clamp(30px,8vw,64px);color:#fff;text-shadow:3px 3px 0 var(--red),6px 6px 0 rgba(0,0,0,.18);pointer-events:none}
+  .hint{position:absolute;bottom:3%;left:0;right:0;text-align:center;color:#fff;font-family:'Gaegu',cursive;font-size:clamp(15px,4vw,20px);text-shadow:1px 1px 2px rgba(0,0,0,.3);pointer-events:none;opacity:.9}
+  .mute2{position:absolute;top:14px;right:14px;font-size:22px;width:46px;height:46px;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.35);cursor:pointer}
+  .show-btns{display:flex;gap:10px;justify-content:center;padding:14px;background:var(--paper-2);border-top:4px solid #fff;flex-wrap:wrap}
+
+  .ambient{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .bub{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);border:2px solid rgba(255,255,255,.7);animation:rise linear infinite}
+  .cloud{position:absolute;background:rgba(255,255,255,.9);border-radius:50px;animation:drift linear infinite;box-shadow:34px 10px 0 -6px rgba(255,255,255,.9),-34px 12px 0 -10px rgba(255,255,255,.9)}
+  .spark{position:absolute;width:12px;height:12px;background:radial-gradient(#fff,rgba(255,255,255,0));animation:tw ease-in-out infinite}
+  .petal{position:absolute;width:16px;height:16px;background:#ff9fc7;border-radius:0 100% 0 100%;animation:petalfall linear infinite}
+  .star2{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff;animation:tw ease-in-out infinite}
+
+  /* 이동(무대 안 경로) */
+  @keyframes travelSwim{0%{transform:translateX(-30vw)}100%{transform:translateX(30vw)}}
+  @keyframes travelDrive{0%{transform:translateX(-40vw)}100%{transform:translateX(40vw)}}
+  @keyframes travelFly{0%{transform:translate(-42vw,6vh)}50%{transform:translate(0,-5vh)}100%{transform:translate(42vw,6vh)}}
+  @keyframes fig8{0%{transform:translate(-24vw,2vh)}25%{transform:translate(0,-14vh)}50%{transform:translate(24vw,2vh)}75%{transform:translate(0,12vh)}100%{transform:translate(-24vw,2vh)}}
+  @keyframes launch{0%{transform:translate(0,28vh)}100%{transform:translate(4vw,-28vh)}}
+  @keyframes floatUp{0%{transform:translate(0,14vh)}100%{transform:translate(0,-14vh)}}
+  .hero-move.m-swim{animation:travelSwim 4s ease-in-out infinite alternate}
+  .hero-move.m-drive{animation:travelDrive 3.2s linear infinite alternate}
+  .hero-move.m-fly{animation:travelFly 4.5s ease-in-out infinite alternate}
+  .hero-move.m-fig8{animation:fig8 6s ease-in-out infinite}
+  .hero-move.m-launch{animation:launch 3s ease-in-out infinite alternate}
+  .hero-move.m-float{animation:floatUp 3.4s ease-in-out infinite alternate}
+
+  /* 캐릭터 성격(제자리 동작) */
+  @keyframes bobTilt{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+  @keyframes rock{0%,100%{transform:rotate(-7deg) translateY(0)}50%{transform:rotate(7deg) translateY(-6px)}}
+  @keyframes flap{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.8)}}
+  @keyframes spinPulse{0%{transform:rotate(0deg) scale(1)}50%{transform:rotate(180deg) scale(1.07)}100%{transform:rotate(360deg) scale(1)}}
+  @keyframes twinkle{0%,100%{transform:rotate(-8deg) scale(1)}50%{transform:rotate(8deg) scale(1.14)}}
+  @keyframes glow{0%,100%{filter:drop-shadow(0 0 6px #ffd23f)}50%{filter:drop-shadow(0 0 24px #ffe680)}}
+  @keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+  @keyframes wobble{0%,100%{transform:scale(1,1)}50%{transform:scale(1.06,.94)}}
+  @keyframes bounce{0%,100%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-22px) scale(.96,1.04)}60%{transform:translateY(0) scale(1.05,.95)}}
+  @keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-42px)}}
+  @keyframes jiggle{0%,100%{transform:skewX(-6deg)}50%{transform:skewX(6deg)}}
+  @keyframes vroom{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  @keyframes shake{0%,100%{transform:translateX(-2px) rotate(-1deg)}50%{transform:translateX(2px) rotate(1deg)}}
+  @keyframes swayGentle{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+  @keyframes happyJump{0%{transform:translateY(0) rotate(0) scale(1)}30%{transform:translateY(-64px) rotate(-14deg) scale(1.12)}60%{transform:translateY(0) rotate(14deg) scale(.94)}100%{transform:translateY(0) rotate(0) scale(1)}}
+  .hero.s-bob{animation:bobTilt 2s ease-in-out infinite}
+  .hero.s-rock{animation:rock 2.4s ease-in-out infinite}
+  .hero.s-flap{animation:flap .5s ease-in-out infinite}
+  .hero.s-spin{animation:spinPulse 9s linear infinite}
+  .hero.s-twinkle{animation:twinkle 1.6s ease-in-out infinite, glow 1.6s ease-in-out infinite}
+  .hero.s-sway{animation:sway 2.6s ease-in-out infinite;transform-origin:center bottom}
+  .hero.s-wobble{animation:wobble 1.2s ease-in-out infinite;transform-origin:center bottom}
+  .hero.s-bounce{animation:bounce 1s ease-in-out infinite;transform-origin:center bottom}
+  .hero.s-hop{animation:hop .9s ease-in-out infinite}
+  .hero.s-jiggle{animation:jiggle .6s ease-in-out infinite}
+  .hero.s-vroom{animation:vroom .25s ease-in-out infinite}
+  .hero.s-shake{animation:shake .15s ease-in-out infinite}
+  .hero.s-swayg{animation:swayGentle 3s ease-in-out infinite;transform-origin:center bottom}
+  .hero.happy{animation:happyJump .6s ease-out !important}
+
+  @keyframes rise{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(-78vh);opacity:0}}
+  @keyframes drift{0%{transform:translateX(-24vw)}100%{transform:translateX(120vw)}}
+  @keyframes petalfall{0%{transform:translate(0,-8vh) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate(8vw,84vh) rotate(360deg);opacity:0}}
+  @keyframes tw{0%,100%{opacity:.2}50%{opacity:1}}
+  @keyframes pop{0%{transform:scale(.2);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+
+  @media (max-width:520px){.crayon{width:36px;height:36px}.btn{font-size:15px;padding:10px 13px}.pick{width:74px}}
+  @media (prefers-reduced-motion:reduce){
+    .btn,.crayon,.pick{transition:none}
+    .conf,.hero,.hero-move,.bub,.cloud,.spark,.petal,.star2{animation:none!important}
+  }
+</style>
+
+<div class="app">
+  <header>
+    <div>
+      <div class="logo"><b>따</b><i>라</i><u>그</u>리기</div>
+      <div class="sub">밑그림을 따라 색칠하고 완성하면 그림이 살아나요! 🖍️✨</div>
+    </div>
+    <button class="btn install" id="installBtn" hidden><span class="ico">📲</span>앱 설치</button>
+  </header>
+
+  <nav class="picker" id="picker" aria-label="그림 고르기"></nav>
+
+  <div class="stage-wrap">
+    <div class="stage-top"><span id="topEmoji">🐱</span><span class="name" id="topName">고양이</span></div>
+    <div class="stage" id="stage">
+      <svg class="guide" id="guide" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      <canvas id="canvas"></canvas>
+    </div>
+  </div>
+
+  <div class="palette" id="palette" aria-label="색 고르기"></div>
+
+  <div class="sizes" role="group" aria-label="붓 굵기">
+    <button class="size" data-s="0.022" aria-label="가는 붓"><i style="width:12px;height:12px"></i></button>
+    <button class="size on" data-s="0.05" aria-label="보통 붓"><i style="width:20px;height:20px"></i></button>
+    <button class="size" data-s="0.095" aria-label="굵은 붓"><i style="width:30px;height:30px"></i></button>
+  </div>
+
+  <div class="tools">
+    <button class="btn" id="stampBtn"><span class="ico">🔖</span>스티커</button>
+    <button class="btn" id="eraser"><span class="ico">🧽</span>지우개</button>
+    <button class="btn" id="undo"><span class="ico">↩️</span>되돌리기</button>
+    <button class="btn" id="clear"><span class="ico">🗑️</span>모두지우기</button>
+    <button class="btn" id="toggleGuide"><span class="ico">👁️</span>밑그림</button>
+    <button class="btn" id="mute"><span class="ico">🔊</span>소리</button>
+    <button class="btn done" id="done"><span class="ico">🎬</span>완성!</button>
+  </div>
+
+  <div class="stickers" id="stickers" hidden aria-label="스티커 고르기"></div>
+
+  <section class="gallery" aria-label="내 갤러리">
+    <h2>🧲 내 냉장고 갤러리</h2>
+    <div class="frames" id="frames"><p class="empty" id="galEmpty">완성한 그림이 여기에 붙어요!</p></div>
+  </section>
+</div>
+
+<!-- 살아나는 무대 -->
+<div class="show" id="show" aria-hidden="true">
+  <div class="scene" id="scene">
+    <div class="ambient" id="ambient"></div>
+    <div class="stageCenter"><div class="hero-move" id="heroMove"><img class="hero" id="heroImg" alt="내가 그린 캐릭터"></div></div>
+    <div class="show-praise" id="showPraise"></div>
+    <div class="hint">캐릭터를 톡! 눌러보세요 👆</div>
+    <button class="mute2" id="mute2" aria-label="소리 켜기/끄기">🔊</button>
+  </div>
+  <div class="show-btns">
+    <button class="btn" id="replay"><span class="ico">🔁</span>한 번 더</button>
+    <button class="btn" id="keepDraw"><span class="ico">✏️</span>더 그리기</button>
+    <button class="btn done" id="newPic"><span class="ico">🖼️</span>새 그림</button>
+  </div>
+</div>
+
+<div class="fx" id="fx" aria-hidden="true"></div>
+
+<script>
+"use strict";
+
+const TEMPLATES = [
+  {id:"cat", name:"고양이", emoji:"🐱", svg:`
+    <circle cx="200" cy="222" r="112"/>
+    <path d="M114 152 L98 60 L188 122"/><path d="M286 152 L302 60 L212 122"/>
+    <circle cx="162" cy="205" r="12"/><circle cx="238" cy="205" r="12"/>
+    <path d="M186 240 L200 254 L214 240 Z"/>
+    <path d="M200 254 q-22 26 -48 14"/><path d="M200 254 q22 26 48 14"/>
+    <path d="M80 210 l58 8 M80 236 l58 -2 M320 210 l-58 8 M320 236 l-58 -2"/>`},
+  {id:"fish", name:"물고기", emoji:"🐟", svg:`
+    <ellipse cx="185" cy="205" rx="128" ry="80"/>
+    <path d="M313 205 l72 -55 v110 Z"/>
+    <circle cx="120" cy="182" r="12"/>
+    <path d="M175 128 q42 24 34 82"/>
+    <path d="M150 258 q34 16 74 4"/>`},
+  {id:"flower", name:"꽃", emoji:"🌸", svg:`
+    <g transform="translate(200,158)">
+      <ellipse transform="rotate(0)" cx="0" cy="-62" rx="28" ry="46"/>
+      <ellipse transform="rotate(60)" cx="0" cy="-62" rx="28" ry="46"/>
+      <ellipse transform="rotate(120)" cx="0" cy="-62" rx="28" ry="46"/>
+      <ellipse transform="rotate(180)" cx="0" cy="-62" rx="28" ry="46"/>
+      <ellipse transform="rotate(240)" cx="0" cy="-62" rx="28" ry="46"/>
+      <ellipse transform="rotate(300)" cx="0" cy="-62" rx="28" ry="46"/>
+      <circle cx="0" cy="0" r="34"/>
+    </g>
+    <path d="M200 196 v150"/>
+    <path d="M200 252 q-56 -20 -78 -56 q52 -4 78 26"/>
+    <path d="M200 292 q56 -20 78 -56 q-52 -4 -78 26"/>`},
+  {id:"house", name:"집", emoji:"🏠", svg:`
+    <path d="M92 200 v134 h216 v-134"/>
+    <path d="M70 202 L200 92 L330 202 Z"/>
+    <rect x="176" y="252" width="52" height="82"/>
+    <rect x="120" y="230" width="46" height="46"/><rect x="236" y="230" width="46" height="46"/>
+    <path d="M143 230 v46 M120 253 h46 M259 230 v46 M236 253 h46"/>`},
+  {id:"car", name:"자동차", emoji:"🚗", svg:`
+    <path d="M40 258 h340 v46 h-340 Z"/>
+    <path d="M96 258 q22 -74 88 -74 h66 q56 0 82 74"/>
+    <circle cx="132" cy="306" r="34"/><circle cx="290" cy="306" r="34"/>
+    <path d="M158 196 h64 v58 M158 254 v-58"/>`},
+  {id:"butterfly", name:"나비", emoji:"🦋", svg:`
+    <ellipse cx="140" cy="168" rx="70" ry="56"/><ellipse cx="260" cy="168" rx="70" ry="56"/>
+    <ellipse cx="152" cy="268" rx="54" ry="44"/><ellipse cx="248" cy="268" rx="54" ry="44"/>
+    <path d="M200 120 v168"/><circle cx="200" cy="112" r="12"/>
+    <path d="M193 104 q-18 -34 -36 -30 M207 104 q18 -34 36 -30"/>`},
+  {id:"star", name:"별", emoji:"⭐", svg:`
+    <path d="M200 70 L231 158 L324 160 L250 216 L276 305 L200 252 L124 305 L150 216 L76 160 L169 158 Z"/>`},
+  {id:"icecream", name:"아이스크림", emoji:"🍦", svg:`
+    <path d="M150 200 L200 342 L250 200 Z"/>
+    <path d="M165 224 l70 0 M172 248 l56 0 M180 272 l40 0"/>
+    <circle cx="176" cy="184" r="44"/><circle cx="224" cy="184" r="44"/><circle cx="200" cy="146" r="44"/>`},
+  {id:"sun", name:"해님", emoji:"☀️", svg:`
+    <circle cx="200" cy="200" r="86"/>
+    <g transform="translate(200,200)">
+      <path transform="rotate(0)" d="M0 -112 v-40"/><path transform="rotate(45)" d="M0 -112 v-40"/>
+      <path transform="rotate(90)" d="M0 -112 v-40"/><path transform="rotate(135)" d="M0 -112 v-40"/>
+      <path transform="rotate(180)" d="M0 -112 v-40"/><path transform="rotate(225)" d="M0 -112 v-40"/>
+      <path transform="rotate(270)" d="M0 -112 v-40"/><path transform="rotate(315)" d="M0 -112 v-40"/>
+    </g>`},
+  {id:"boat", name:"돛단배", emoji:"⛵", svg:`
+    <path d="M70 272 h260 l-42 60 h-176 Z"/>
+    <path d="M200 272 v-160"/>
+    <path d="M206 122 l86 130 h-86 Z"/>
+    <path d="M192 138 l-74 96 h74 Z"/>`},
+  {id:"rabbit", name:"토끼", emoji:"🐰", svg:`
+    <circle cx="200" cy="244" r="94"/>
+    <ellipse cx="166" cy="112" rx="26" ry="72"/><ellipse cx="234" cy="112" rx="26" ry="72"/>
+    <circle cx="170" cy="232" r="11"/><circle cx="230" cy="232" r="11"/>
+    <path d="M186 262 L200 274 L214 262 Z"/>
+    <path d="M200 274 v14 M200 288 q-18 12 -36 4 M200 288 q18 12 36 4"/>
+    <path d="M120 250 h50 M120 270 h50 M280 250 h-50 M280 270 h-50"/>`},
+  {id:"tree", name:"나무", emoji:"🌳", svg:`
+    <rect x="182" y="238" width="36" height="112"/>
+    <circle cx="200" cy="168" r="74"/><circle cx="142" cy="212" r="54"/><circle cx="258" cy="212" r="54"/>`},
+  {id:"rocket", name:"로켓", emoji:"🚀", svg:`
+    <path d="M200 62 C250 110 250 190 236 250 L164 250 C150 190 150 110 200 62 Z"/>
+    <circle cx="200" cy="150" r="24"/>
+    <path d="M164 232 L120 300 L164 280 Z"/><path d="M236 232 L280 300 L236 280 Z"/>
+    <path d="M182 262 q18 56 36 0"/>`},
+  {id:"bird", name:"작은새", emoji:"🐦", svg:`
+    <circle cx="196" cy="214" r="78"/>
+    <circle cx="252" cy="162" r="42"/>
+    <path d="M290 156 l42 -8 l-36 24 Z"/>
+    <circle cx="262" cy="156" r="7"/>
+    <path d="M150 204 q-70 -34 -112 8 q62 6 100 48"/>
+    <path d="M124 240 q-64 20 -102 4"/>
+    <path d="M172 288 l-14 34 M204 292 l-8 34"/>`},
+  {id:"balloon", name:"풍선", emoji:"🎈", svg:`
+    <ellipse cx="200" cy="160" rx="96" ry="112"/>
+    <path d="M186 268 L214 268 L200 290 Z"/>
+    <path d="M200 290 q22 40 -8 80 q-24 40 8 84"/>`},
+];
+
+// 완성 시 캐릭터 움직임 + 배경
+const MOTION = {
+  cat:{scene:'meadow',move:'',self:'s-bounce'},
+  fish:{scene:'water',move:'m-swim',self:'s-bob'},
+  flower:{scene:'meadow',move:'',self:'s-sway'},
+  house:{scene:'meadow',move:'',self:'s-wobble'},
+  car:{scene:'meadow',move:'m-drive',self:'s-vroom'},
+  butterfly:{scene:'sky',move:'m-fig8',self:'s-flap'},
+  star:{scene:'space',move:'',self:'s-twinkle'},
+  icecream:{scene:'sky',move:'',self:'s-jiggle'},
+  sun:{scene:'sky',move:'',self:'s-spin'},
+  boat:{scene:'water',move:'',self:'s-rock'},
+  rabbit:{scene:'meadow',move:'',self:'s-hop'},
+  tree:{scene:'meadow',move:'',self:'s-sway'},
+  rocket:{scene:'space',move:'m-launch',self:'s-shake'},
+  bird:{scene:'sky',move:'m-fly',self:'s-flap'},
+  balloon:{scene:'sky',move:'m-float',self:'s-swayg'},
+};
+
+const COLORS = [
+  ["red","#FF5A5A"],["orange","#FF9F45"],["yellow","#FFD23F"],["green","#6FCF5F"],
+  ["teal","#35C1C9"],["blue","#4A9DF0"],["purple","#9B7BE0"],["pink","#FF8FC7"],
+  ["brown","#A9744F"],["skin","#FFD3B6"],["black","#463C38"],["white","#FFFFFF"],
+];
+const STICKERS = ["⭐","❤️","🌈","✨","🌟","🌼","💙","🐞","🍭","☁️","💗","🌷"];
+
+const stage=document.getElementById("stage"), guide=document.getElementById("guide");
+const canvas=document.getElementById("canvas"), ctx=canvas.getContext("2d");
+const reduce=window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+let current=TEMPLATES[0];
+let color=COLORS[0][1];
+let sizeFrac=0.05;
+let erasing=false;
+let stampEmoji=null;
+let strokes=[];
+let drawing=false;
+
+/* 밑그림 선택 */
+const picker=document.getElementById("picker");
+TEMPLATES.forEach(t=>{
+  const b=document.createElement("button");
+  b.className="pick"+(t.id===current.id?" on":"");
+  b.innerHTML=`<svg viewBox="0 0 400 400">${t.svg}</svg><span>${t.emoji} ${t.name}</span>`;
+  b.onclick=()=>selectTemplate(t,b);
+  picker.appendChild(b);
+});
+function selectTemplate(t,btn){
+  if(strokes.length && t.id!==current.id){
+    if(!confirm(`"${current.name}" 그림을 지우고 "${t.name}"(으)로 바꿀까요?`)) return;
+  }
+  current=t;
+  document.querySelectorAll(".pick").forEach(p=>p.classList.remove("on"));
+  btn.classList.add("on");
+  document.getElementById("topEmoji").textContent=t.emoji;
+  document.getElementById("topName").textContent=t.name;
+  guide.innerHTML=t.svg;
+  strokes=[]; redraw();
+}
+
+/* 색 */
+const palette=document.getElementById("palette");
+COLORS.forEach((c,i)=>{
+  const el=document.createElement("button");
+  el.className="crayon"+(i===0?" on":"");
+  el.style.background=c[1]; el.dataset.c=c[0]; el.setAttribute("aria-label",c[0]+" 색");
+  el.onclick=()=>{ color=c[1]; setDrawMode(); document.querySelectorAll(".crayon").forEach(x=>x.classList.remove("on")); el.classList.add("on"); };
+  palette.appendChild(el);
+});
+
+/* 붓 굵기 */
+document.querySelectorAll(".size").forEach(s=>{
+  s.onclick=()=>{ sizeFrac=parseFloat(s.dataset.s); document.querySelectorAll(".size").forEach(x=>x.classList.remove("on")); s.classList.add("on"); };
+});
+
+/* 스티커 */
+const stickers=document.getElementById("stickers");
+STICKERS.forEach(e=>{
+  const b=document.createElement("button");
+  b.className="stk"; b.textContent=e; b.setAttribute("aria-label",e+" 스티커");
+  b.onclick=()=>{ stampEmoji=e; erasing=false; document.getElementById("eraser").classList.remove("on"); document.querySelectorAll(".stk").forEach(x=>x.classList.remove("on")); b.classList.add("on"); document.getElementById("stampBtn").classList.add("on"); };
+  stickers.appendChild(b);
+});
+document.getElementById("stampBtn").onclick=(e)=>{
+  const open=stickers.hidden;
+  stickers.hidden=!open;
+  e.currentTarget.classList.toggle("on",open);
+  if(open){ erasing=false; document.getElementById("eraser").classList.remove("on"); stickers.querySelector(".stk").click(); }
+  else { stampEmoji=null; }
+};
+function setDrawMode(){
+  erasing=false; stampEmoji=null;
+  document.getElementById("eraser").classList.remove("on");
+  document.getElementById("stampBtn").classList.remove("on");
+  document.querySelectorAll(".stk").forEach(x=>x.classList.remove("on"));
+  stickers.hidden=true;
+}
+
+/* 도구 */
+document.getElementById("eraser").onclick=(e)=>{
+  erasing=!erasing; e.currentTarget.classList.toggle("on",erasing);
+  if(erasing){ stampEmoji=null; document.getElementById("stampBtn").classList.remove("on"); document.querySelectorAll(".stk").forEach(x=>x.classList.remove("on")); stickers.hidden=true; }
+};
+document.getElementById("undo").onclick=()=>{ strokes.pop(); redraw(); };
+document.getElementById("clear").onclick=()=>{ if(strokes.length && confirm("그림을 모두 지울까요?")){ strokes=[]; redraw(); } };
+document.getElementById("toggleGuide").onclick=(e)=>{ stage.classList.toggle("hideguide"); e.currentTarget.classList.toggle("on",stage.classList.contains("hideguide")); };
+document.getElementById("done").onclick=celebrate;
+
+/* 소리 */
+let audioCtx=null, muted=false;
+function ac(){ if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return audioCtx; }
+function tone(freq,start,dur,type,vol){ const c=ac(); if(!c||muted) return; const o=c.createOscillator(),g=c.createGain(); o.type=type||'sine'; o.frequency.value=freq; o.connect(g); g.connect(c.destination); const t=c.currentTime+start; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol||0.18,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.start(t); o.stop(t+dur+0.03); }
+function chime(){ [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,i*0.12,0.5,'triangle',0.16)); }
+function popSound(){ tone(880,0,0.12,'square',0.14); tone(1320,0.06,0.14,'sine',0.1); }
+function setMute(m){ muted=m; const ic=muted?'🔇':'🔊'; document.querySelector('#mute .ico').textContent=ic; document.getElementById('mute2').textContent=ic; }
+document.getElementById('mute').onclick=()=>setMute(!muted);
+document.getElementById('mute2').onclick=()=>setMute(!muted);
+
+/* 캔버스 렌더 */
+function fitCanvas(){
+  const rect=stage.getBoundingClientRect(); const dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(rect.width*dpr); canvas.height=Math.round(rect.height*dpr); redraw();
+}
+function redraw(){ ctx.clearRect(0,0,canvas.width,canvas.height); strokes.forEach(drawItem); }
+function drawItem(s){
+  const W=canvas.width,H=canvas.height;
+  if(s.type==='stamp'){
+    ctx.globalCompositeOperation='source-over';
+    ctx.font=(s.size*W)+"px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(s.emoji,s.x*W,s.y*H); return;
+  }
+  ctx.lineJoin=ctx.lineCap="round";
+  ctx.globalCompositeOperation=s.eraser?"destination-out":"source-over";
+  ctx.strokeStyle=s.color; ctx.fillStyle=s.color; ctx.lineWidth=s.size*W;
+  const p=s.pts;
+  if(p.length===1){ ctx.beginPath(); ctx.arc(p[0].x*W,p[0].y*H,(s.size*W)/2,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation="source-over"; return; }
+  ctx.beginPath(); ctx.moveTo(p[0].x*W,p[0].y*H);
+  for(let i=1;i<p.length-1;i++){ const mx=(p[i].x+p[i+1].x)/2*W, my=(p[i].y+p[i+1].y)/2*H; ctx.quadraticCurveTo(p[i].x*W,p[i].y*H,mx,my); }
+  const last=p[p.length-1]; ctx.lineTo(last.x*W,last.y*H); ctx.stroke();
+  ctx.globalCompositeOperation="source-over";
+}
+
+/* 입력 */
+function getPos(e){ const r=stage.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height}; }
+canvas.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  if(stampEmoji){ const p=getPos(e); strokes.push({type:'stamp',emoji:stampEmoji,x:p.x,y:p.y,size:Math.max(0.1,sizeFrac*2.6)}); redraw(); popSound(); return; }
+  canvas.setPointerCapture(e.pointerId); drawing=true;
+  strokes.push({color,size:sizeFrac,eraser:erasing,pts:[getPos(e)]}); redraw();
+});
+canvas.addEventListener("pointermove",e=>{ if(!drawing) return; e.preventDefault(); strokes[strokes.length-1].pts.push(getPos(e)); redraw(); });
+function endStroke(){ drawing=false; }
+canvas.addEventListener("pointerup",endStroke);
+canvas.addEventListener("pointercancel",endStroke);
+canvas.addEventListener("pointerleave",()=>{ if(drawing) endStroke(); });
+
+/* 캐릭터 이미지(색칠 + 외곽선) 만들기 */
+const OUT=640;
+function renderHero(){
+  return new Promise(res=>{
+    const out=document.createElement("canvas"); out.width=out.height=OUT;
+    const o=out.getContext("2d");
+    o.drawImage(canvas,0,0,OUT,OUT);
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="${OUT}" height="${OUT}"><g fill="none" stroke="#4A3F3A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">${current.svg}</g></svg>`;
+    const img=new Image();
+    img.onload=()=>{ o.drawImage(img,0,0,OUT,OUT); res(out.toDataURL("image/png")); };
+    img.onerror=()=>res(out.toDataURL("image/png"));
+    img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+  });
+}
+
+/* 완성 → 무대 */
+const show=document.getElementById("show"), scene=document.getElementById("scene");
+const heroMove=document.getElementById("heroMove"), heroImg=document.getElementById("heroImg");
+const PRAISE=["잘했어요! 🌟","최고예요! 🎨","멋져요! 💖","예뻐요! 🌈","대단해요! 👏","우와~ ✨"];
+
+async function celebrate(){
+  const url=await renderHero();
+  saveToGallery(url);
+  const m=MOTION[current.id]||{scene:'meadow',move:'',self:'s-bounce'};
+  scene.className="scene "+m.scene;
+  buildAmbient(m.scene);
+  heroImg.src=url;
+  applyMotion(m);
+  document.getElementById("showPraise").textContent=PRAISE[strokes.length%PRAISE.length];
+  show.classList.add("open"); show.setAttribute("aria-hidden","false");
+  chime();
+  if(!reduce) confetti();
+  celebrate._m=m;
+}
+function applyMotion(m){
+  heroMove.className="hero-move"; heroImg.className="hero";
+  void heroMove.offsetWidth;
+  if(!reduce){ if(m.move) heroMove.classList.add(m.move); heroImg.classList.add(m.self); }
+}
+heroImg.onclick=()=>{
+  popSound();
+  heroImg.classList.add("happy");
+  heartsBurst();
+  setTimeout(()=>{ heroImg.classList.remove("happy"); if(!reduce && celebrate._m) heroImg.classList.add(celebrate._m.self); },650);
+};
+function heartsBurst(){
+  if(reduce) return;
+  const emo=["💛","💗","⭐","✨"];
+  for(let i=0;i<8;i++){ const d=document.createElement("div"); d.className="conf"; d.textContent=emo[i%emo.length];
+    d.style.cssText="position:absolute;font-size:26px;width:auto;height:auto;left:50%;top:44%";
+    const ang=(i/8)*Math.PI*2, dist=120+Math.random()*60;
+    d.style.transition="transform .7s ease-out, opacity .7s"; scene.appendChild(d);
+    requestAnimationFrame(()=>{ d.style.transform=`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist}px) scale(1.4)`; d.style.opacity="0"; });
+    setTimeout(()=>d.remove(),750);
+  }
+}
+document.getElementById("replay").onclick=()=>{ const m=celebrate._m||MOTION[current.id]; buildAmbient(m.scene); applyMotion(m); chime(); if(!reduce) confetti(); };
+document.getElementById("keepDraw").onclick=hideShow;
+document.getElementById("newPic").onclick=()=>{ hideShow(); strokes=[]; redraw(); document.getElementById("picker").scrollIntoView({behavior:"smooth"}); };
+function hideShow(){ show.classList.remove("open"); show.setAttribute("aria-hidden","true"); document.getElementById("ambient").innerHTML=""; heroMove.className="hero-move"; heroImg.className="hero"; }
+
+/* 배경 효과 */
+function buildAmbient(sc){
+  const a=document.getElementById("ambient"); a.innerHTML=""; if(reduce) return;
+  const add=(cls,st)=>{ const d=document.createElement("div"); d.className=cls; Object.assign(d.style,st); a.appendChild(d); };
+  if(sc==='water'){ for(let i=0;i<16;i++){ const s=8+Math.random()*22; add('bub',{left:(Math.random()*100)+'vw',bottom:'-30px',width:s+'px',height:s+'px',animationDuration:(4+Math.random()*4)+'s',animationDelay:(Math.random()*4)+'s'}); } }
+  else if(sc==='sky'){ for(let i=0;i<5;i++){ add('cloud',{top:(6+Math.random()*46)+'vh',left:'-24vw',width:(90+Math.random()*90)+'px',height:(38+Math.random()*26)+'px',animationDuration:(18+Math.random()*16)+'s',animationDelay:(-Math.random()*24)+'s'}); } for(let i=0;i<18;i++){ add('spark',{left:Math.random()*100+'vw',top:Math.random()*100+'vh',animationDuration:(1.4+Math.random()*2)+'s',animationDelay:(Math.random()*2)+'s'}); } }
+  else if(sc==='meadow'){ for(let i=0;i<14;i++){ add('petal',{left:Math.random()*100+'vw',top:'-6vh',animationDuration:(6+Math.random()*6)+'s',animationDelay:(-Math.random()*6)+'s'}); } for(let i=0;i<12;i++){ add('spark',{left:Math.random()*100+'vw',top:Math.random()*55+'vh',animationDuration:(1.4+Math.random()*2)+'s',animationDelay:(Math.random()*2)+'s'}); } }
+  else if(sc==='space'){ for(let i=0;i<44;i++){ add('star2',{left:Math.random()*100+'vw',top:Math.random()*100+'vh',animationDuration:(1+Math.random()*2)+'s',animationDelay:(Math.random()*2)+'s'}); } }
+}
+
+/* 색종이 */
+function confetti(){
+  const fx=document.getElementById("fx"); const cols=COLORS.map(c=>c[1]); const n=reduce?0:60;
+  for(let i=0;i<n;i++){ const d=document.createElement("div"); d.className="conf";
+    d.style.left=(Math.random()*100)+"vw"; d.style.top="-20px"; d.style.background=cols[i%cols.length]; d.style.transform=`rotate(${(i*47)%360}deg)`;
+    const dur=1.6+(i%5)*0.25; d.style.animation=`fall ${dur}s ${(i%9)*0.06}s cubic-bezier(.3,.2,.5,1) forwards`;
+    fx.appendChild(d); setTimeout(()=>d.remove(),(dur+1)*1000);
+  }
+}
+
+/* 갤러리 */
+const frames=document.getElementById("frames"); let galEmpty=document.getElementById("galEmpty");
+function saveToGallery(url){
+  if(galEmpty){ galEmpty.remove(); galEmpty=null; }
+  const fr=document.createElement("div"); fr.className="frame";
+  fr.style.setProperty("--r",((frames.children.length%2)?2:-2)+"deg");
+  fr.innerHTML=`<img alt="완성한 ${current.name} 그림" src="${url}"><p>${current.emoji} ${current.name}</p>`;
+  frames.prepend(fr);
+}
+
+/* 초기화 */
+guide.innerHTML=current.svg;
+new ResizeObserver(fitCanvas).observe(stage);
+window.addEventListener("orientationchange",()=>setTimeout(fitCanvas,200));
+fitCanvas();
+
+/* ===== PWA: 서비스워커 + 설치 버튼 ===== */
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{ navigator.serviceWorker.register("./sw.js").catch(()=>{}); });
+}
+let deferredPrompt=null;
+const installBtn=document.getElementById("installBtn");
+window.addEventListener("beforeinstallprompt",(e)=>{ e.preventDefault(); deferredPrompt=e; installBtn.hidden=false; });
+installBtn.onclick=async()=>{ if(!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; installBtn.hidden=true; };
+window.addEventListener("appinstalled",()=>{ installBtn.hidden=true; deferredPrompt=null; });
+</script>

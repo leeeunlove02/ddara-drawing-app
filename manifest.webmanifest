@@ -1,0 +1,19 @@
+{
+  "name": "따라그리기 - 아동 미술",
+  "short_name": "따라그리기",
+  "description": "밑그림을 따라 색칠하고 완성하면 캐릭터가 살아 움직이는 아동용 그림 앱",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFE9C9",
+  "theme_color": "#FF6B5E",
+  "categories": ["education", "kids", "entertainment"],
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
